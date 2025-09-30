@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Brevis — Snake Game</title>
+  <meta name="description" content="A compact, attractive Snake game designed to match Brevis.network style for embedding or linking." />
+  <style>
+    :root{
+      --bg:#0b1020; /* deep navy */
+      --card:#0f1724; /* slightly lighter */
+      --accent-grad: linear-gradient(135deg,#5eead4 0%, #60a5fa 50%, #7c3aed 100%);
+      --accent:#60a5fa;
+      --muted: #94a3b8;
+      --glass: rgba(255,255,255,0.04);
+    }
+    html,body{height:100%;}
+    body{
+      margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial;
+      background: radial-gradient(1200px 800px at 10% 10%, rgba(124,58,237,0.12), transparent 8%),
+                  radial-gradient(1000px 600px at 90% 90%, rgba(96,165,250,0.08), transparent 10%),
+                  var(--bg);
+      color:#e6eef8;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;
+    }
+
+    .container{
+      width:100%;max-width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+      border-radius:14px;padding:20px;box-shadow:0 6px 30px rgba(2,6,23,0.6);display:grid;grid-template-columns:1fr 340px;gap:18px;
+    }
+
+    header{grid-column:1/3;display:flex;align-items:center;gap:16px;margin-bottom:6px}
+    .logo{width:44px;height:44px;border-radius:10px;background:var(--accent-grad);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(96,165,250,0.12);}
+    .logo strong{font-size:18px;color:#021024}
+    h1{font-size:18px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .stage{background:var(--card);border-radius:12px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
+
+    /* Canvas wrapper */
+    .game-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+    canvas{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.0));border-radius:10px;display:block}
+
+    .controls{display:flex;gap:8px}
+    button.btn{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:8px 12px;border-radius:10px;color:var(--muted);cursor:pointer;font-weight:600}
+    button.btn.primary{background:var(--accent);color:#021024;border:none}
+
+    .sidebar{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+    .card{background:rgba(255,255,255,0.02);padding:12px;border-radius:10px}
+    .stat{display:flex;align-items:center;justify-content:space-between}
+
+    .mobile-controls{display:none;gap:8px}
+    .dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:6px}
+    .dpad button{width:58px;height:58px;border-radius:10px;border:none;background:rgba(255,255,255,0.02);font-weight:700}
+
+    footer{grid-column:1/3;text-align:center;color:var(--muted);font-size:12px;margin-top:6px}
+
+    @media (max-width:900px){
+      .container{grid-template-columns:1fr;max-width:420px}
+      .sidebar{order:2}
+      .mobile-controls{display:flex}
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="application" aria-label="Brevis Snake game container">
+    <header>
+      <div class="logo" aria-hidden="true"><strong>Br</strong></div>
+      <div>
+        <h1>Brevis Snake — Mini Game</h1>
+        <p class="lead">Classic Snake with modern UI — play, save high score, and share the fun.</p>
+      </div>
+    </header>
+
+    <section class="stage">
+      <div class="game-wrap">
+        <canvas id="game" width="560" height="560" aria-label="Snake game canvas"></canvas>
+        <div class="controls">
+          <button id="startBtn" class="btn primary">Start</button>
+          <button id="pauseBtn" class="btn">Pause</button>
+          <button id="resetBtn" class="btn">Reset</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;gap:12px;align-items:center;justify-content:center;">
+          <div style="text-align:center">
+            <div style="font-size:24px;font-weight:700" id="score">0</div>
+            <div style="font-size:11px;color:var(--muted)">Score</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:24px;font-weight:700" id="highScore">0</div>
+            <div style="font-size:11px;color:var(--muted)">High Score</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap">
+        <div style="font-size:12px;color:var(--muted);">Controls:</div>
+        <div style="font-weight:700">Arrow keys / WASD</div>
+      </div>
+
+      <div class="mobile-controls card">
+        <div style="font-size:12px;color:var(--muted);text-align:center">Touch controls</div>
+        <div class="dpad">
+          <div></div><button data-dir="up">▲</button><div></div>
+          <button data-dir="left">◀</button><div></div><button data-dir="right">▶</button>
+          <div></div><button data-dir="down">▼</button><div></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:13px;font-weight:700">About</div>
+            <div style="font-size:12px;color:var(--muted)">A compact Snake game styled for Brevis.network — lightweight, responsive, and embeddable.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size:13px;font-weight:700;margin-bottom:8px">Options</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <label style="font-size:12px;color:var(--muted)">Speed
+            <input id="speed" type="range" min="4" max="20" value="8" style="width:100%" />
+          </label>
+          <label style="font-size:12px;color:var(--muted)">Grid size
+            <select id="gridSize" style="width:100%;padding:6px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.03)">
+              <option value="18">18 x 18</option>
+              <option value="20" selected>20 x 20</option>
+              <option value="24">24 x 24</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size:13px;font-weight:700;margin-bottom:8px">Share</div>
+        <div style="font-size:12px;color:var(--muted)">Share your score: <button id="shareBtn" class="btn">Copy Link</button></div>
+      </div>
+
+      <div class="card">
+        <div style="font-size:12px;color:var(--muted)">Tip: Try the 24x24 grid and higher speed for a real challenge.</div>
+      </div>
+
+    </aside>
+
+    <footer>Built for <strong>Brevis</strong> — small, fast, and fun.</footer>
+  </div>
+
+  <script>
+    // Game variables
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    let grid = 20; // number of cells in a row/col (default 20)
+    let cellSize = canvas.width / grid;
+    let snake = [{x:9,y:9}];
+    let dir = {x:0,y:0};
+    let food = null;
+    let scoreEl = document.getElementById('score');
+    let highScoreEl = document.getElementById('highScore');
+    let score = 0;
+    let highScore = Number(localStorage.getItem('brevis_snake_high')) || 0;
+    highScoreEl.textContent = highScore;
+    let running = false;
+    let tickInterval = 1000/8; // will update based on speed
+    let tickTimer = null;
+
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const speedEl = document.getElementById('speed');
+    const gridSizeEl = document.getElementById('gridSize');
+    const shareBtn = document.getElementById('shareBtn');
+
+    function setGridFromSelect(){
+      grid = Number(gridSizeEl.value);
+      cellSize = canvas.width / grid;
+    }
+
+    // Initialize
+    function resetGame(){
+      setGridFromSelect();
+      snake = [{x: Math.floor(grid/2), y: Math.floor(grid/2)}];
+      dir = {x:0,y:0};
+      score = 0;scoreEl.textContent = score;
+      placeFood();
+      running = false;
+      clearInterval(tickTimer);
+    }
+
+    function placeFood(){
+      // pick random empty cell
+      let tries=0;
+      while(true){
+        const fx = Math.floor(Math.random()*grid);
+        const fy = Math.floor(Math.random()*grid);
+        if(!snake.some(s=>s.x===fx && s.y===fy)){
+          food = {x:fx,y:fy};
+          return;
+        }
+        if(++tries>500) break;
+      }
+    }
+
+    function changeDirection(nx,ny){
+      // prevent reversing
+      if(nx === -dir.x && ny === -dir.y) return;
+      dir.x = nx; dir.y = ny;
+    }
+
+    function gameTick(){
+      if(!running) return;
+      const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+      // wrap around
+      head.x = (head.x + grid) % grid;
+      head.y = (head.y + grid) % grid;
+
+      // collision with self?
+      if(snake.some((s,i)=> i>0 && s.x===head.x && s.y===head.y)){
+        // game over
+        running = false;
+        clearInterval(tickTimer);
+        if(score > highScore){
+          highScore = score;
+          localStorage.setItem('brevis_snake_high', highScore);
+          highScoreEl.textContent = highScore;
+        }
+        flashEnd();
+        return;
+      }
+
+      snake.unshift(head);
+
+      // ate food?
+      if(food && head.x===food.x && head.y===food.y){
+        score += 10;
+        scoreEl.textContent = score;
+        placeFood();
+      } else {
+        snake.pop();
+      }
+
+      draw();
+    }
+
+    function draw(){
+      // clear
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      // background grid subtle
+      ctx.fillStyle = 'rgba(255,255,255,0.02)';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      // draw food
+      if(food){
+        drawCell(food.x,food.y, true);
+      }
+      // draw snake
+      for(let i=0;i<snake.length;i++){
+        const s = snake[i];
+        drawCell(s.x,s.y, false, i===0);
+      }
+    }
+
+    function drawCell(x,y,isFood=false,isHead=false){
+      const px = x * cellSize;
+      const py = y * cellSize;
+      const pad = Math.max(1, Math.floor(cellSize*0.08));
+      if(isFood){
+        // glossy circle for food
+        ctx.beginPath();
+        ctx.fillStyle = '#fb7185';
+        ctx.arc(px + cellSize/2, py + cellSize/2, cellSize*0.32, 0, Math.PI*2);
+        ctx.fill();
+        ctx.closePath();
+      } else {
+        // snake body gradient
+        const radius = 6;
+        ctx.fillStyle = isHead ? '#60a5fa' : '#7c3aed';
+        ctx.fillRect(px+pad, py+pad, cellSize - pad*2, cellSize - pad*2);
+        // small eye on head
+        if(isHead && (dir.x || dir.y)){
+          ctx.fillStyle = '#021024';
+          const ex = px + cellSize/2 + (dir.x*cellSize*0.2);
+          const ey = py + cellSize/2 + (dir.y*cellSize*0.2);
+          ctx.beginPath();ctx.arc(ex,ey,Math.max(1,cellSize*0.06),0,Math.PI*2);ctx.fill();ctx.closePath();
+        }
+      }
+    }
+
+    function flashEnd(){
+      // quick flash to indicate game over
+      canvas.animate([{filter:'saturate(1)'},{filter:'saturate(0.2)'}],{duration:320,iterations:2,direction:'alternate'});
+    }
+
+    // Event listeners
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='ArrowUp' || e.key==='w' || e.key==='W') changeDirection(0,-1);
+      if(e.key==='ArrowDown' || e.key==='s' || e.key==='S') changeDirection(0,1);
+      if(e.key==='ArrowLeft' || e.key==='a' || e.key==='A') changeDirection(-1,0);
+      if(e.key==='ArrowRight' || e.key==='d' || e.key==='D') changeDirection(1,0);
+      if(e.key===' '){ // space to toggle
+        toggleRun();
+      }
+    });
+
+    // Mobile dpad
+    document.querySelectorAll('[data-dir]').forEach(btn=>{
+      btn.addEventListener('touchstart', (ev)=>{ ev.preventDefault(); const dir = btn.dataset.dir; if(dir==='up') changeDirection(0,-1); if(dir==='down') changeDirection(0,1); if(dir==='left') changeDirection(-1,0); if(dir==='right') changeDirection(1,0); });
+    });
+
+    startBtn.addEventListener('click', ()=>{ startGame(); });
+    pauseBtn.addEventListener('click', ()=>{ pauseGame(); });
+    resetBtn.addEventListener('click', ()=>{ resetGame(); draw(); });
+
+    speedEl.addEventListener('input', ()=>{ updateSpeed(); });
+    gridSizeEl.addEventListener('change', ()=>{ resetGame(); draw(); });
+
+    shareBtn.addEventListener('click', ()=>{
+      const url = location.href.split('#')[0] + '#score=' + score + '&h=' + highScore;
+      navigator.clipboard.writeText(url).then(()=>{ shareBtn.textContent='Link copied'; setTimeout(()=>shareBtn.textContent='Copy Link',1200); }).catch(()=>{ alert('Copy failed'); });
+    });
+
+    function updateSpeed(){
+      const sp = Number(speedEl.value); // larger means faster
+      tickInterval = 1000 / sp;
+      if(running){
+        clearInterval(tickTimer);
+        tickTimer = setInterval(gameTick, tickInterval);
+      }
+    }
+
+    function startGame(){
+      if(!running){
+        // if direction is zero, nudge towards right by default
+        if(dir.x===0 && dir.y===0) dir.x = 1;
+        running = true;
+        updateSpeed();
+        tickTimer = setInterval(gameTick, tickInterval);
+      }
+    }
+
+    function pauseGame(){
+      running = false;
+      clearInterval(tickTimer);
+    }
+
+    function toggleRun(){
+      if(running) pauseGame(); else startGame();
+    }
+
+    // Resize handling for crispness
+    function fitCanvas(){
+      // keep square canvas responsive by using min of computed style width/height
+      const cr = canvas.getBoundingClientRect();
+      const size = Math.min(cr.width, cr.height, 560);
+      canvas.width = size;
+      canvas.height = size;
+      setGridFromSelect();
+      cellSize = canvas.width / grid;
+      draw();
+    }
+    window.addEventListener('resize', ()=>{ fitCanvas(); });
+
+    // parse optional hash score share (simple)
+    (function checkHash(){
+      const hash = location.hash.substring(1);
+      if(!hash) return;
+      const params = new URLSearchParams(hash.replace(/&/g,'&'));
+      const s = params.get('score');
+      const h = params.get('h');
+      if(s) alert('Shared score: ' + s + (h?(' (hs: '+h+')'):'') );
+    })();
+
+    // initial setup
+    resetGame();
+    fitCanvas();
+    draw();
+
+    // small optimization: prevent scrolling on arrow keys
+    window.addEventListener('keydown', function(e){
+      if([37,38,39,40].indexOf(e.keyCode) > -1){ e.preventDefault(); }
+    }, false);
+  </script>
+</body>
+</html>
